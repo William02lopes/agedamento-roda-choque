@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Agendamento de Unhas</title>
+<style>
+:root{--bg:#fff5f8;--card:#fff;--tx:#3a2230;--mu:#8a6b7a;--pk:#e8508a;--pk2:#fde1ec;--bd:#f3cfdd;--ok:#2f9e6b;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1e1219;--card:#2a1b24;--tx:#f7e6ee;--mu:#c9a3b5;--pk:#ff6fa3;--pk2:#3d2230;--bd:#4a2d3c;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#1e1219;--card:#2a1b24;--tx:#f7e6ee;--mu:#c9a3b5;--pk:#ff6fa3;--pk2:#3d2230;--bd:#4a2d3c;color-scheme:dark}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:640px;margin:0 auto;padding:16px}
+h1{font-size:22px;margin:8px 0 2px}h2{font-size:17px;margin:22px 0 10px}.mu{color:var(--mu);font-size:14px}
+.tabs{display:flex;gap:8px;margin:12px 0}.tabs button{flex:1}
+button,input,select{font:inherit;color:var(--tx)}
+button{border:1px solid var(--bd);background:var(--card);border-radius:12px;padding:10px 14px;cursor:pointer}
+button.on,button.pri{background:var(--pk);border-color:var(--pk);color:#fff;font-weight:600}
+button:disabled{opacity:.45;cursor:not-allowed}
+input,select{width:100%;border:1px solid var(--bd);background:var(--card);border-radius:10px;padding:10px}
+.svc{display:flex;gap:12px;align-items:center;width:100%;text-align:left;margin-bottom:8px;padding:12px}
+.svc.on{background:var(--pk2);border-color:var(--pk);color:var(--tx)}
+.svc .e{font-size:26px}.svc .t{flex:1}.svc b{display:block}.svc .p{font-weight:700;color:var(--pk)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.chips button{min-width:72px}
+.box{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:10px}
+.row{display:grid;grid-template-columns:56px 1fr 80px 90px;gap:6px;margin-bottom:6px}
+.row.d{grid-template-columns:1fr}.days{display:flex;gap:6px;flex-wrap:wrap}.days label{display:flex;gap:4px;align-items:center}.days input{width:auto}
+.ok{background:var(--pk2);border:1px solid var(--ok);border-radius:14px;padding:14px;margin-top:14px}
+a.btn{display:inline-block;margin-top:8px;background:var(--ok);color:#fff;padding:10px 14px;border-radius:12px;text-decoration:none;font-weight:600}
+.x{background:none;border:0;color:var(--mu);padding:4px 8px}
+</style></head><body><main id="app"><p class="mu">Carregando…</p></main>
+<script>
+const $app=document.getElementById('app');
+function h(t,a={},...k){const e=document.createElement(t);for(const[x,v]of Object.entries(a)){if(x==='on')for(const[ev,f]of Object.entries(v))e.addEventListener(ev,f);else if(x==='class')e.className=v;else if(x==='text')e.textContent=v;else if(x==='value')e.value=v;else e.setAttribute(x,v)}k.flat().forEach(c=>e.append(c));return e}
+const money=n=>'R$ '+Number(n||0).toFixed(2).replace('.',',');
+const dur=m=>m<60?m+' min':Math.floor(m/60)+'h'+(m%60?String(m%60).padStart(2,'0'):'');
+const tm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+const toMin=s=>{const[a,b]=(s||'0:0').split(':');return +a*60+ +b};
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const DIAS=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+const S={svc:[],cfg:{},busy:new Set(),books:[],tab:'book',sel:null,date:'',time:'',done:null,db:null,uid:null,admin:false,err:''};
+const cfg=()=>({name:'Studio de Unhas',whatsapp:'',start:'09:00',end:'18:00',step:30,days:[1,2,3,4,5,6],...S.cfg});
+const blocks=m=>Math.ceil(m/cfg().step);
+function slots(){
+  if(!S.sel||!S.date)return[];const c=cfg(),st=c.step,out=[],now=new Date(),today=iso(now);
+  const d=new Date(S.date+'T12:00:00');if(!c.days.includes(d.getDay()))return[];
+  const open=toMin(c.start),close=toMin(c.end),n=blocks(S.sel.minutes);
+  for(let t=open;t+n*st<=close;t+=st){
+    if(S.date===today&&t<=now.getHours()*60+now.getMinutes())continue;
+    let free=true;for(let i=0;i<n;i++)if(S.busy.has(S.date+'_'+tm(t+i*st).replace(':',''))){free=false;break}
+    if(free)out.push(tm(t))}
+  return out}
+async function book(name,phone){
+  const c=cfg(),n=blocks(S.sel.minutes),t0=toMin(S.time),id='b'+Date.now();
+  const item={id,svc:S.sel.name,price:S.sel.price,min:S.sel.minutes,date:S.date,time:S.time,name,phone};
+  try{
+    for(let i=0;i<n;i++)await S.db.doc('slots/'+S.date+'_'+tm(t0+i*c.step).replace(':','')).set({date:S.date});
+    const ref=S.db.doc('bookings/'+S.uid),cur=await ref.get(),items=(cur.exists?cur.data().items:[])||[];
+    await ref.set({items:[...items,item]});S.done=item;S.sel=null;S.time='';S.err=''
+  }catch(e){S.err='Não foi possível confirmar agora. Tente outro horário.'}
+  render()}
+function clientView(){
+  const c=cfg(),root=h('div');
+  root.append(h('h2',{text:'1. Escolha o serviço'}));
+  if(!S.svc.length)root.append(h('p',{class:'mu',text:'Nenhum serviço cadastrado ainda.'}));
+  S.svc.forEach(s=>root.append(h('button',{class:'svc'+(S.sel?.id===s.id?' on':''),on:{click:()=>{S.sel=s;S.time='';S.done=null;render()}}},
+    h('span',{class:'e',text:s.emoji||'💅'}),h('span',{class:'t'},h('b',{text:s.name}),h('span',{class:'mu',text:dur(s.minutes)+(s.desc?' · '+s.desc:'')})),h('span',{class:'p',text:money(s.price)}))));
+  if(S.sel){
+    root.append(h('h2',{text:'2. Escolha o dia e o horário'}));
+    const di=h('input',{type:'date',min:iso(new Date()),value:S.date,on:{change:e=>{S.date=e.target.value;S.time='';render()}}});
+    root.append(di);
+    if(S.date){const l=slots();
+      if(!c.days.includes(new Date(S.date+'T12:00:00').getDay()))root.append(h('p',{class:'mu',text:'Não atendemos neste dia. Atendimento: '+c.days.map(d=>DIAS[d]).join(', ')+'.'}));
+      else if(!l.length)root.append(h('p',{class:'mu',text:'Sem horários livres neste dia.'}));
+      else root.append(h('div',{class:'chips'},l.map(t=>h('button',{class:S.time===t?'on':'',on:{click:()=>{S.time=t;render()}},text:t}))))}
+    if(S.time){
+      root.append(h('h2',{text:'3. Seus dados'}));
+      const nm=h('input',{placeholder:'Seu nome'}),ph=h('input',{placeholder:'Seu WhatsApp',type:'tel'});
+      const b=h('button',{class:'pri',text:'Confirmar agendamento',on:{click:()=>{if(!nm.value.trim()||ph.value.replace(/\D/g,'').length<10){S.err='Informe nome e WhatsApp com DDD.';render();return}b.disabled=true;book(nm.value.trim(),ph.value.trim())}}});
+      root.append(h('div',{class:'box'},h('p',{class:'mu',text:S.sel.name+' · '+S.date.split('-').reverse().join('/')+' às '+S.time+' · '+money(S.sel.price)}),nm,h('div',{style:'height:8px'}),ph,h('div',{style:'height:10px'}),b))}}
+  if(S.err)root.append(h('p',{style:'color:var(--pk)',text:S.err}));
+  if(S.done){const d=S.done,w=(c.whatsapp||'').replace(/\D/g,'');
+    const box=h('div',{class:'ok'},h('b',{text:'✅ Agendamento confirmado!'}),h('p',{text:d.svc+' · '+d.date.split('-').reverse().join('/')+' às '+d.time}));
+    if(w)box.append(h('a',{class:'btn',target:'_blank',rel:'noopener',href:'https://wa.me/'+w+'?text='+encodeURIComponent('Olá! Agendei '+d.svc+' dia '+d.date.split('-').reverse().join('/')+' às '+d.time+'. Nome: '+d.name)},'Avisar no WhatsApp'));
+    root.append(box)}
+  return root}
+function save(path,f,v){S.db.doc(path).update({[f]:v}).catch(()=>{S.err='Sem permissão para salvar.';render()})}
+function adminView(){
+  const c=cfg(),root=h('div');
+  root.append(h('h2',{text:'Meus serviços'}),h('p',{class:'mu',text:'Edite nomes e preços — as clientes veem na hora.'}));
+  S.svc.forEach(s=>{const p='services/'+s.id;
+    root.append(h('div',{class:'box'},
+      h('div',{class:'row'},
+        h('input',{value:s.emoji||'',on:{change:e=>save(p,'emoji',e.target.value)}}),
+        h('input',{value:s.name,on:{change:e=>save(p,'name',e.target.value)}}),
+        h('input',{type:'number',value:s.minutes,title:'minutos',on:{change:e=>save(p,'minutes',+e.target.value)}}),
+        h('input',{type:'number',step:'0.01',value:s.price,title:'preço',on:{change:e=>save(p,'price',+e.target.value)}})),
+      h('div',{class:'row d'},h('input',{value:s.desc||'',placeholder:'Descrição',on:{change:e=>save(p,'desc',e.target.value)}})),
+      h('button',{class:'x',text:'Excluir serviço',on:{click:()=>{if(confirm('Excluir '+s.name+'?'))S.db.doc(p).delete()}}})))});
+  root.append(h('button',{text:'+ Novo serviço',on:{click:()=>S.db.collection('services').add({emoji:'💅',name:'Novo serviço',minutes:60,price:50,desc:'',order:Date.now()})}}));
+  root.append(h('h2',{text:'Atendimento'}));
+  const f=(l,k,t='text')=>h('label',{},h('span',{class:'mu',text:l}),h('input',{type:t,value:c[k]||'',on:{change:e=>save('settings/main',k,t==='number'?+e.target.value:e.target.value)}}));
+  const dd=h('div',{class:'days'},DIAS.map((n,i)=>h('label',{},h('input',{type:'checkbox',...(c.days.includes(i)?{checked:''}:{}),on:{change:e=>{const s=new Set(c.days);e.target.checked?s.add(i):s.delete(i);S.db.doc('settings/main').set({...S.cfg,days:[...s]})}}}),n)));
+  root.append(h('div',{class:'box'},f('Nome do estúdio','name'),f('WhatsApp (com DDD)','whatsapp','tel'),f('Abre às','start','time'),f('Fecha às','end','time'),h('span',{class:'mu',text:'Dias de atendimento'}),dd));
+  root.append(h('h2',{text:'Agendamentos'}));
+  const all=S.books.flatMap(b=>(b.items||[]).map(i=>({...i,uid:b.id}))).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+  if(!all.length)root.append(h('p',{class:'mu',text:'Nenhum agendamento ainda.'}));
+  all.forEach(i=>root.append(h('div',{class:'box'},h('b',{text:i.date.split('-').reverse().join('/')+' às '+i.time+' · '+i.svc}),h('div',{class:'mu',text:i.name+' · '+i.phone+' · '+money(i.price)}),
+    h('button',{class:'x',text:'Cancelar',on:{click:()=>cancel(i)}}))));
+  return root}
+async function cancel(i){if(!confirm('Cancelar este agendamento?'))return;const c=cfg(),t0=toMin(i.time);
+  for(let k=0;k<blocks(i.min);k++)await S.db.doc('slots/'+i.date+'_'+tm(t0+k*c.step).replace(':','')).delete().catch(()=>{});
+  const b=S.books.find(x=>x.id===i.uid);await S.db.doc('bookings/'+i.uid).set({items:(b.items||[]).filter(x=>x.id!==i.id)})}
+function render(){
+  const y=scrollY,c=cfg();$app.replaceChildren(
+    h('h1',{text:'💅 '+c.name}),h('p',{class:'mu',text:'Agende seu horário online'}),
+    clientView());scrollTo(0,y)}
+(async()=>{
+  const timer=setTimeout(()=>{S.err='Dados ainda não carregaram. Verifique sua conexão.';render()},10000);
+  if(typeof claude==='undefined'||!claude.use){clearTimeout(timer);$app.replaceChildren(h('h1',{text:'Agendamento'}),h('p',{class:'mu',text:'Esta página precisa ser aberta pelo link do Claude (claude.ai). Arquivo baixado ou exportado não funciona.'}));return}
+  const [db,user]=await Promise.all([claude.use('db'),claude.use('user')]);
+  if(!db){clearTimeout(timer);$app.replaceChildren(h('h1',{text:'Agendamento'}),h('p',{class:'mu',text:'Entre na sua conta para ver os serviços e horários.'}));return}
+  S.db=db;S.uid=user?await user.id():'anon';S.admin=user?await user.canEdit():false;
+  const er=()=>{S.err='Erro ao carregar dados.';render()};
+  db.collection('services').orderBy('order').onSnapshot(q=>{clearTimeout(timer);S.err='';S.svc=q.docs.map(d=>({id:d.id,...d.data()}));if(S.sel)S.sel=S.svc.find(x=>x.id===S.sel.id)||null;render()},er);
+  db.doc('settings/main').onSnapshot(d=>{S.cfg=d.exists?d.data():{};render()},er);
+  db.collection('slots').where('date','>=',iso(new Date())).onSnapshot(q=>{S.busy=new Set(q.docs.map(d=>d.id));render()},er);
+  if(S.admin)db.collection('bookings').onSnapshot(q=>{S.books=q.docs.map(d=>({id:d.id,...d.data()}));render()},er);
+  render()})();
+</script></body></html>
